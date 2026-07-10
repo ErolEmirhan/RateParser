@@ -12,55 +12,12 @@ import {
   KeyRound,
   Loader2,
   Play,
-  Server,
   ShieldCheck,
-  UploadCloud
+  UploadCloud,
+  Workflow
 } from "lucide-react";
 import { ChangeEvent, DragEvent, useMemo, useState } from "react";
-
-type Freight = {
-  raw?: string;
-  currency?: string | null;
-  "20gp"?: number;
-  "40hq"?: number;
-  amounts?: number[];
-};
-
-type RateRecord = {
-  route: string;
-  pol: string;
-  pod: string;
-  carrier: string;
-  space_situation: string;
-  etd: string;
-  ocean_freight: Freight;
-  free_time: string;
-  remarks: string[];
-  confidence: number;
-  raw?: Record<string, string>;
-};
-
-type ParseResult = {
-  source: {
-    filename: string;
-    file_type: string;
-    metadata: {
-      subject?: string;
-      from?: string;
-      to?: string;
-      date?: string;
-      attachments?: Array<{ filename: string; content_type: string; bytes: number }>;
-    };
-    tables_found: number;
-    records_found: number;
-    confidence: number;
-  };
-  records: RateRecord[];
-  tables: unknown[];
-  warnings: string[];
-  ai_result: unknown | null;
-  ai_error: string | null;
-};
+import { parseClientFile, type ParseResult } from "./lib/client-parser";
 
 const tabs = [
   { id: "records", label: "Kayıtlar", icon: Database },
@@ -75,18 +32,6 @@ function formatBytes(bytes: number) {
   const units = ["B", "KB", "MB", "GB"];
   const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   return `${(bytes / Math.pow(1024, index)).toFixed(index ? 1 : 0)} ${units[index]}`;
-}
-
-function fileToBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const value = String(reader.result ?? "");
-      resolve(value.includes(",") ? value.split(",")[1] : value);
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Dosya okunamadı."));
-    reader.readAsDataURL(file);
-  });
 }
 
 function exportJson(filename: string, payload: unknown) {
@@ -156,20 +101,7 @@ export default function Home() {
     setCopied(false);
 
     try {
-      const contentBase64 = await fileToBase64(file);
-      const response = await fetch("/api/parse", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          filename: file.name,
-          content_base64: contentBase64,
-          gemini_key: geminiKey.trim()
-        })
-      });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.detail || payload.error || "Parse işlemi başarısız.");
-      }
+      const payload = await parseClientFile(file, geminiKey);
       setResult(payload);
       setSelectedIndex(0);
       setActiveTab("records");
@@ -206,12 +138,12 @@ export default function Home() {
         </div>
         <div className="topStatus">
           <span className="statusPill ok">
-            <Server size={15} />
-            Python Engine
+            <Workflow size={15} />
+            Browser Engine
           </span>
           <span className="statusPill">
             <Brain size={15} />
-            {geminiKey ? "Gemini hazır" : "AI opsiyonel"}
+            {geminiKey ? "AI backend gerekli" : "AI opsiyonel"}
           </span>
         </div>
       </header>
@@ -233,7 +165,7 @@ export default function Home() {
             <input type="file" onChange={handleFileChange} />
             <UploadCloud size={34} />
             <strong>{file ? file.name : "Dosya seç"}</strong>
-            <span>{file ? `${formatBytes(file.size)} · ${file.type || "Bilinmeyen tür"}` : "EML, HTML, CSV, XLSX, DOCX, TXT"}</span>
+            <span>{file ? `${formatBytes(file.size)} · ${file.type || "Bilinmeyen tür"}` : "EML, HTML, CSV, TSV, TXT"}</span>
           </label>
 
           <div className="fieldGroup">
@@ -271,9 +203,7 @@ export default function Home() {
               const Icon = step.icon;
               return (
                 <div className={`pipelineStep ${step.done ? "done" : ""}`} key={step.label}>
-                  <span>
-                    {step.done ? <CheckCircle2 size={16} /> : <Icon size={16} />}
-                  </span>
+                  <span>{step.done ? <CheckCircle2 size={16} /> : <Icon size={16} />}</span>
                   <strong>{step.label}</strong>
                 </div>
               );
@@ -428,13 +358,11 @@ export default function Home() {
               </>
             )}
 
-            {activeTab === "json" && (
-              <pre className="jsonPane">{resultJson || "{\n  \"status\": \"waiting\"\n}"}</pre>
-            )}
+            {activeTab === "json" && <pre className="jsonPane">{resultJson || "{\n  \"status\": \"waiting\"\n}"}</pre>}
 
             {activeTab === "ai" && (
               <pre className="jsonPane">
-                {aiJson || JSON.stringify({ status: result?.ai_error ?? "Gemini key girilmedi" }, null, 2)}
+                {aiJson || JSON.stringify({ status: result?.ai_error ?? "Gemini backend bağlanmadı" }, null, 2)}
               </pre>
             )}
           </div>
