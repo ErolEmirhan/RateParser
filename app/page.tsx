@@ -29,7 +29,7 @@ import {
   Workflow,
   X
 } from "lucide-react";
-import { ChangeEvent, DragEvent, useMemo, useState } from "react";
+import { ChangeEvent, DragEvent, useEffect, useMemo, useState } from "react";
 import { parseClientFile, type ParseResult } from "./lib/client-parser";
 
 const tabs = [
@@ -77,6 +77,7 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [search, setSearch] = useState("");
+  const [showSplash, setShowSplash] = useState(true);
 
   const records = result?.records ?? [];
   const selectedRecord = records[selectedIndex] ?? records[0] ?? null;
@@ -95,6 +96,11 @@ export default function Home() {
         .includes(query)
     );
   }, [records, search]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   function selectFile(nextFile: File | null) {
     setFile(nextFile);
@@ -167,12 +173,27 @@ export default function Home() {
 
   return (
     <main className="workbench">
+      {showSplash && (
+        <div className="splashScreen" aria-label="Açılış ekranı">
+          <div className="splashShell">
+            <div className="splashMark">MSA</div>
+            <div className="splashText">
+              <span>Rate Parser Workbench</span>
+              <strong>Mert Sıraç Akkuş</strong>
+              <p>Akıllı veri ayrıştırma ve dönüştürme platformu</p>
+            </div>
+            <div className="splashProgress">
+              <i />
+            </div>
+          </div>
+        </div>
+      )}
       <header className="topbar">
         <div className="brand">
-          <div className="brandMark">RP</div>
+          <div className="brandMark">MSA</div>
           <div>
-            <h1>Rate Parser Workbench</h1>
-            <p>Akıllı veri ayrıştırma ve dönüştürme platformu</p>
+            <h1>Mert Sıraç Akkuş</h1>
+            <p>Rate Parser Workbench</p>
           </div>
         </div>
 
